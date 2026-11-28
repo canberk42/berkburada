@@ -3,7 +3,19 @@ const api = (u, m = 'GET', b) => fetch('/api/' + u, {
   method: m,
   headers: { 'Content-Type': 'application/json' },
   body: b ? JSON.stringify(b) : undefined
-}).then(r => r.json());
+}).then(r => r.json().catch(() => ({ error: 'Sunucuya şu an ulaşılamıyor (' + r.status + '), biraz sonra tekrar deneyin' })));
+
+// ---------- Satıcı bilgileri: yasal sayfalarda ve alt bilgide görünür ----------
+// Köşeli parantezli alanları KENDİ bilgilerinle doldur. Şirket yoksa unvan yerine ad soyad yazılır.
+const SATICI = {
+  unvan: '[Ad Soyad / Şirket unvanı]',
+  adres: '[Açık adres, ilçe / il]',
+  telefon: '[05xx xxx xx xx]',
+  eposta: '[iletisim@berkburada.com]',
+  vergi: '[Vergi dairesi ve no / TC kimlik no]',
+  mersis: '',          // şirketsen MERSİS no, değilsen boş bırak
+  site: 'berkburada.com'
+};
 
 const cart = {
   get: () => { try { return JSON.parse(localStorage.cart || '{}') } catch { return {} } },
@@ -98,7 +110,7 @@ function productCard(p) {
   return `<article class="pcard reveal" data-pid="${p.id}" tabindex="0" aria-label="${esc(p.name)}">
     <div class="ph">${ph}${n > 1 ? `<span class="badge">${icon('img')}${n}</span>` : ''}</div>
     <div class="body"><span class="cat">${esc(p.category)}</span><span class="name">${esc(p.name)}</span>
-    <span class="price">${money(p.price)}</span><button class="add" data-add="${p.id}">Sepete ekle</button></div></article>`;
+    <span class="price">${money(p.price)}</span>${p.stock === 0 ? '<button class="add" disabled>Tükendi</button>' : `<button class="add" data-add="${p.id}">Sepete ekle</button>`}</div></article>`;
 }
 
 // Bir kapsayıcıdaki kartlara tıklama: buton sepete ekler, kart pencereyi açar
@@ -137,8 +149,10 @@ function openProduct(p) {
       <h2>${esc(p.name)}</h2>
       <div class="price">${money(p.price)}</div>
       ${p.description ? `<div class="desc">${esc(p.description)}</div>` : ''}
+      ${p.stock === 0 ? '<div class="stockmsg out">Bu ürün şu an tükendi</div>'
+        : `${p.stock > 0 && p.stock <= 5 ? `<div class="stockmsg">Son ${p.stock} adet</div>` : ''}
       <div class="buy"><div class="qty"><button data-q="-1" aria-label="Azalt">−</button><span id="pmQty">1</span><button data-q="1" aria-label="Artır">+</button></div>
-      <button class="btn big" id="pmAdd">${icon('cart')}Sepete ekle</button></div>
+      <button class="btn big" id="pmAdd">${icon('cart')}Sepete ekle</button></div>`}
       <div class="done-msg" id="pmDone"></div>
       <div class="perks"><div>${icon('card')}Kart, havale / EFT veya kapıda ödeme</div><div>${icon('shield')}E-posta doğrulamalı güvenli üyelik</div><div>${icon('truck')}Sipariş durumunu Siparişlerim sayfasından takip et</div></div>
     </div></div>`;
@@ -164,7 +178,7 @@ function openProduct(p) {
     if (e.target.closest('.next')) return show(pmState.i + 1);
     const t = e.target.closest('[data-i]'); if (t) return show(+t.dataset.i);
     const q = e.target.closest('[data-q]');
-    if (q) { pmState.qty = Math.max(1, Math.min(99, pmState.qty + +q.dataset.q)); $('pmQty').textContent = pmState.qty; return }
+    if (q) { pmState.qty = Math.max(1, Math.min(p.stock > 0 ? Math.min(p.stock, 99) : 99, pmState.qty + +q.dataset.q)); $('pmQty').textContent = pmState.qty; return }
     if (e.target.closest('#pmAdd')) {
       cart.add(p.id, pmState.qty);
       $('pmDone').innerHTML = `${pmState.qty} adet sepete eklendi · <a href="/sepet">Sepete git</a>`;
@@ -222,8 +236,12 @@ addEventListener('DOMContentLoaded', async () => {
   $('themeBtn').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
   const f = document.createElement('footer');
   const soc = SOCIAL.filter(s => s.url).map(s => `<a class="${s.cls}" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" aria-label="${s.name}" title="${s.name}">${s.svg()}</a>`).join('');
-  f.innerHTML = `<div class="in"><span>© ${new Date().getFullYear()} berkburada · Kart, havale / EFT veya kapıda ödeme</span><div class="social">${soc}</div></div>`;
+  const legal = [['/on-bilgilendirme', 'Ön bilgilendirme'], ['/mesafeli-satis', 'Mesafeli satış sözleşmesi'], ['/iade', 'İade ve iptal'], ['/kvkk', 'KVKK ve gizlilik']];
+  f.innerHTML = `<div class="in"><div><span>© ${new Date().getFullYear()} berkburada · ${esc(SATICI.unvan)} · ${esc(SATICI.eposta)}</span>
+    <nav class="legal" aria-label="Yasal metinler">${legal.map(([u, t]) => `<a href="${u}">${t}</a>`).join('')}</nav></div><div class="social">${soc}</div></div>`;
   document.body.append(f);
+  // Yasal sayfalardaki satıcı alanlarını doldur
+  document.querySelectorAll('[data-s]').forEach(e => { e.textContent = SATICI[e.dataset.s] || '—' });
   reveal(); // sabit içerik API'yi beklemeden görünsün
 
   const drawNav = me => {

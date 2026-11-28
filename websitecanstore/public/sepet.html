@@ -1,19 +1,45 @@
-<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sepet — berkburada</title><link rel="stylesheet" href="style.css?v=4"><script>try{if(localStorage.theme==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script></head><body>
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sepet — berkburada</title><link rel="stylesheet" href="style.css?v=5"><script>try{if(localStorage.theme==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script></head><body>
 <main><h1 class="reveal">Sepet</h1>
-<div class="notice" role="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+<div class="notice" role="note" id="eftnote" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
 <div><b>Havale / EFT ile ödeyecekseniz</b><p>Havale açıklamasına sipariş numaranızı ve altına <b>kullanıcı adınızı</b> yazmayı unutmayınız. Böylece ödemeniz siparişinizle hemen eşleşir.<span id="who"></span></p></div></div>
 <div id="cartbox"></div><div id="co" class="card" style="display:none;margin-top:24px;max-width:560px"><h2>Teslimat ve ödeme</h2>
-<label for="an">Ad soyad</label><input id="an" autocomplete="name"><label for="ap">Telefon</label><input id="ap" placeholder="+905xxxxxxxxx" autocomplete="tel"><label for="ac">Şehir</label><input id="ac"><label for="aa">Açık adres</label><textarea id="aa" rows="3"></textarea>
-<label for="pm">Ödeme yöntemi</label><select id="pm"><option value="card">Kredi / banka kartı (iyzico)</option><option value="eft">Havale / EFT</option><option value="cod">Kapıda ödeme</option></select><button id="buy">Siparişi tamamla</button></div><p class="msg" id="msg"></p></main>
-<script src="app.js?v=4"></script><script>
-let P=[];
-function draw(){const c=cart.get();let t=0;const rows=P.filter(p=>c[p.id]).map(p=>{t+=p.price*c[p.id];return `<tr><td style="width:64px">${p.images[0]?`<img class="thumb" src="${esc(p.images[0])}" alt="">`:''}</td><td><a href="/magaza?urun=${p.id}" style="text-decoration:none;font-weight:500">${esc(p.name)}</a></td><td class="r num mut">${c[p.id]} adet</td><td class="r price">${money(p.price*c[p.id])}</td><td class="r"><button class="sm" data-rm="${p.id}">Kaldır</button></td></tr>`}).join('');
- $('cartbox').innerHTML=rows?`<div class="tablewrap"><table>${rows}</table></div><div class="total"><span class="mut">Toplam</span><span class="price">${money(t)}</span></div>`:'<p class="empty">Sepetin boş. <a href="/magaza">Mağazaya göz at</a></p>';$('co').style.display=rows?'block':'none'}
+<label for="an">Ad soyad</label><input id="an" autocomplete="name"><label for="ap">Telefon</label><input id="ap" placeholder="05xx xxx xx xx" autocomplete="tel" inputmode="tel"><label for="ac">Şehir</label><input id="ac" autocomplete="address-level1"><label for="aa">Açık adres</label><textarea id="aa" rows="3" autocomplete="street-address"></textarea>
+<label for="pm">Ödeme yöntemi</label><select id="pm"></select>
+<label class="accept"><input type="checkbox" id="acc"><span><a href="/on-bilgilendirme" target="_blank">Ön bilgilendirme formunu</a> ve <a href="/mesafeli-satis" target="_blank">mesafeli satış sözleşmesini</a> okudum, onaylıyorum.</span></label>
+<button id="buy">Siparişi tamamla</button>
+<p class="fine">Kişisel verileriniz siparişinizi teslim etmek için işlenir. Ayrıntılar: <a href="/kvkk" target="_blank">KVKK aydınlatma metni</a>. Teslimattan sonra 14 gün içinde <a href="/iade" target="_blank">cayma hakkınız</a> vardır.</p></div><p class="msg" id="msg"></p></main>
+<script src="app.js?v=5"></script><script>
+let P=[],CFG={methods:['eft','cod'],shipping:{fee:0,freeOver:0}};
+const MNAME={card:'Kredi / banka kartı (iyzico)',eft:'Havale / EFT',cod:'Kapıda ödeme'};
+const shipFor=s=>{const f=CFG.shipping;return !f.fee||(f.freeOver&&s>=f.freeOver)?0:f.fee};
+function draw(){const c=cart.get();let t=0;const rows=P.filter(p=>c[p.id]).map(p=>{t+=p.price*c[p.id];
+  const warn=p.stock===0?'<br><small style="color:var(--bad)">Tükendi, lütfen kaldırın</small>':p.stock>0&&p.stock<c[p.id]?`<br><small style="color:var(--bad)">Stokta ${p.stock} adet var</small>`:'';
+  return `<tr><td style="width:64px">${p.images[0]?`<img class="thumb" src="${esc(p.images[0])}" alt="">`:''}</td><td><a href="/magaza?urun=${p.id}" style="text-decoration:none;font-weight:500">${esc(p.name)}</a>${warn}</td><td class="r num mut">${c[p.id]} adet</td><td class="r price">${money(p.price*c[p.id])}</td><td class="r"><button class="sm" data-rm="${p.id}">Kaldır</button></td></tr>`}).join('');
+ const s=shipFor(t),f=CFG.shipping,left=f.fee&&f.freeOver&&s?f.freeOver-t:0;
+ $('cartbox').innerHTML=rows?`<div class="tablewrap"><table>${rows}</table></div><div class="sumrows">
+  <div class="row"><span class="mut">Ara toplam</span><span class="num">${money(t)}</span></div>
+  <div class="row"><span class="mut">Kargo</span><span class="num">${s?money(s):'Ücretsiz'}</span></div>
+  ${left>0?`<div class="hint">${money(left)} daha ekle, kargo ücretsiz olsun</div>`:''}
+  <div class="row grand"><span>Toplam</span><span class="price">${money(t+s)}</span></div></div>`:'<p class="empty">Sepetin boş. <a href="/magaza">Mağazaya göz at</a></p>';
+ $('co').style.display=rows?'block':'none'}
 $('cartbox').onclick=e=>{const id=e.target.dataset.rm;if(id){const c=cart.get();delete c[id];cart.set(c);draw()}};
-$('buy').onclick=async()=>{const r=await api('order','POST',{items:cart.get(),method:$('pm').value,address:{name:$('an').value,phone:$('ap').value,city:$('ac').value,address:$('aa').value}});
- if(r.error){$('msg').innerHTML=esc(r.error)+(r.error=='Giriş yapın'?' · <a href="/giris">Giriş yap veya üye ol</a>':'');return}
- cart.clear();if(r.url){location.href=r.url;return}draw();$('co').style.display='none';
- $('msg').textContent='Siparişin alındı (No: '+r.id+'). '+(r.iban?'Havale için IBAN: '+r.iban+' — açıklamaya sipariş numaranı ve altına kullanıcı adını ('+(ME.name||'')+') yaz.':'')}
+$('pm').onchange=()=>$('eftnote').style.display=$('pm').value=='eft'?'flex':'none';
+$('buy').onclick=async()=>{
+ if(!$('acc').checked){$('msg').textContent='Devam etmek için ön bilgilendirme formunu ve mesafeli satış sözleşmesini onaylayın';return}
+ $('buy').disabled=true;$('msg').textContent='';
+ const method=$('pm').value;
+ try{
+  const r=await api('order','POST',{items:cart.get(),method,accept:true,address:{name:$('an').value,phone:$('ap').value,city:$('ac').value,address:$('aa').value}});
+  if(r.error){$('msg').innerHTML=esc(r.error)+(r.error=='Giriş yapın'?' · <a href="/giris">Giriş yap veya üye ol</a>':'');P=normProducts(await api('products'));draw();return}
+  // Kartta sepet ödeme onaylanınca boşalır (Siparişlerim?ok); başarısız olursa sepet kaybolmaz
+  if(r.url){try{localStorage.pendingCard='1'}catch{}location.href=r.url;return}
+  cart.clear();draw();$('co').style.display='none';
+  $('msg').textContent='Siparişin alındı (No: '+r.id+'). Onay e-postası gönderildi. '+(r.iban?'Havale için IBAN: '+r.iban+' — açıklamaya sipariş numaranı ve altına kullanıcı adını ('+(ME.name||'')+') yaz.':'')
+ }finally{$('buy').disabled=false}}
 let ME={};
-window.pageInit=async me=>{ME=me||{};if(ME.name)$('who').innerHTML=' Kullanıcı adınız: <b class="num">'+esc(ME.name)+'</b>';P=normProducts(await api('products'));draw()}
+window.pageInit=async me=>{ME=me||{};if(ME.name)$('who').innerHTML=' Kullanıcı adınız: <b class="num">'+esc(ME.name)+'</b>';
+ const [prods,cfg]=await Promise.all([api('products'),api('config').catch(()=>null)]);
+ if(cfg&&Array.isArray(cfg.methods))CFG=cfg;
+ $('pm').innerHTML=CFG.methods.map(m=>`<option value="${m}">${MNAME[m]}</option>`).join('');$('pm').onchange();
+ P=normProducts(prods);draw()}
 </script></body></html>

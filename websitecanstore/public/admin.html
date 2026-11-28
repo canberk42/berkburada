@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin — berkburada</title><meta name="robots" content="noindex"><link rel="stylesheet" href="style.css?v=4"><script>try{if(localStorage.theme==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin — berkburada</title><meta name="robots" content="noindex"><link rel="stylesheet" href="style.css?v=5"><script>try{if(localStorage.theme==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
 <style>
 .pform{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
 .pform .full{grid-column:1/-1}
@@ -24,6 +24,7 @@
    <div class="full"><label for="pn">Ürün adı</label><input id="pn"></div>
    <div><label for="pc">Kategori</label><input id="pc" list="catlist" placeholder="Örn: Gaming"><datalist id="catlist"></datalist></div>
    <div><label for="pp">Fiyat (₺)</label><input id="pp" type="number" min="0" step="0.01"></div>
+   <div><label for="ps">Stok <span class="meta">— boş = sınırsız</span></label><input id="ps" type="number" min="0" step="1" placeholder="Sınırsız"></div>
    <div class="full"><label>Resimler <span class="meta">— ilk resim kapak olur, en fazla 10</span></label>
     <div class="imgs" id="imgs"></div>
     <input id="pf" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
@@ -37,7 +38,7 @@
 </div>
 <div id="sb" style="display:none;max-width:560px" class="card"><h2>Blog yazısı ekle</h2><input id="bt" placeholder="Başlık"><textarea id="bb" rows="6" placeholder="Yazı"></textarea><button id="badd">Yayınla</button></div>
 <div id="sc" style="display:none"></div></div></main>
-<script src="app.js?v=4"></script><script>
+<script src="app.js?v=5"></script><script>
 const S=['sp','sb','sc'];let PRODUCTS=[],IMGS=[],EDIT=null;
 function sec(x){S.forEach(i=>$(i).style.display=i==x?'block':'none');document.querySelectorAll('#atabs button').forEach(b=>b.classList.toggle('on',b.dataset.s==x));if(x=='sc')data()}
 $('atabs').onclick=e=>e.target.dataset.s&&sec(e.target.dataset.s);
@@ -61,24 +62,24 @@ $('pf').onchange=async()=>{const files=[...$('pf').files].slice(0,10-IMGS.length
 $('piadd').onclick=()=>{const u=$('pi').value.trim();if(!/^https:\/\//.test(u)){$('pmsg').textContent='Adres https:// ile başlamalı';return}if(IMGS.length<10){IMGS.push(u);$('pi').value='';drawImgs()}};
 
 // ---- Ekle / düzenle ----
-function resetForm(){EDIT=null;IMGS=[];['pn','pc','pp','pi','pd'].forEach(i=>$(i).value='');$('ftitle').textContent='Ürün ekle';$('psave').textContent='Ürünü ekle';$('pcancel').style.display='none';drawImgs()}
-function editProduct(p){EDIT=p.id;IMGS=[...p.images];$('pn').value=p.name;$('pc').value=p.category;$('pp').value=p.price;$('pd').value=p.description||'';
+function resetForm(){EDIT=null;IMGS=[];['pn','pc','pp','ps','pi','pd'].forEach(i=>$(i).value='');$('ftitle').textContent='Ürün ekle';$('psave').textContent='Ürünü ekle';$('pcancel').style.display='none';drawImgs()}
+function editProduct(p){EDIT=p.id;IMGS=[...p.images];$('pn').value=p.name;$('pc').value=p.category;$('pp').value=p.price;$('ps').value=p.stock??'';$('pd').value=p.description||'';
  $('ftitle').textContent='Ürünü düzenle';$('psave').textContent='Değişiklikleri kaydet';$('pcancel').style.display='';$('pmsg').textContent='';drawImgs();$('pformcard').scrollIntoView({behavior:'smooth',block:'start'})}
 $('pcancel').onclick=()=>{resetForm();$('pmsg').textContent=''};
-$('psave').onclick=async()=>{const body={name:$('pn').value,category:$('pc').value,price:+$('pp').value,images:IMGS,description:$('pd').value};
+$('psave').onclick=async()=>{const body={name:$('pn').value,category:$('pc').value,price:+$('pp').value,stock:$('ps').value,images:IMGS,description:$('pd').value};
  const r=EDIT?await api('admin/products/'+EDIT,'PUT',body):await api('admin/products','POST',body);
  if(!r.ok){$('pmsg').textContent=r.error;return}$('pmsg').textContent=EDIT?'Kaydedildi':'Eklendi';resetForm();plist_()};
 
 async function plist_(){PRODUCTS=normProducts(await api('products'));
  $('catlist').innerHTML=[...new Set(PRODUCTS.map(p=>p.category))].map(c=>`<option value="${esc(c)}">`).join('');
- $('plist').innerHTML='<div class="tablewrap"><table>'+PRODUCTS.map(p=>`<tr><td style="width:64px">${p.images[0]?`<img class="thumb" src="${esc(p.images[0])}" alt="">`:''}</td><td><b style="font-weight:500">${esc(p.name)}</b><br><small>${esc(p.category)} · ${p.images.length} resim</small></td><td class="r price">${money(p.price)}</td><td class="r"><button class="ghost" style="height:32px;font-size:13px" data-edit="${p.id}">Düzenle</button> <button class="sm" data-del="${p.id}">Sil</button></td></tr>`).join('')+'</table></div>'}
+ $('plist').innerHTML='<div class="tablewrap"><table>'+PRODUCTS.map(p=>`<tr><td style="width:64px">${p.images[0]?`<img class="thumb" src="${esc(p.images[0])}" alt="">`:''}</td><td><b style="font-weight:500">${esc(p.name)}</b><br><small>${esc(p.category)} · ${p.images.length} resim · ${p.stock==null?"Stok sınırsız":p.stock===0?"<b style=\"color:var(--bad)\">Tükendi</b>":"Stok "+p.stock}</small></td><td class="r price">${money(p.price)}</td><td class="r"><button class="ghost" style="height:32px;font-size:13px" data-edit="${p.id}">Düzenle</button> <button class="sm" data-del="${p.id}">Sil</button></td></tr>`).join('')+'</table></div>'}
 $('plist').onclick=async e=>{const ed=e.target.dataset.edit,id=e.target.dataset.del;
  if(ed)return editProduct(PRODUCTS.find(p=>String(p.id)===ed));
  if(id&&confirm('Bu ürün silinsin mi?')){await api('admin/products/'+id,'DELETE');if(String(EDIT)===id)resetForm();plist_()}};
 
-$('badd').onclick=async()=>{await api('admin/posts','POST',{title:$('bt').value,body:$('bb').value});$('bt').value=$('bb').value='';alert('Yayınlandı')};
+$('badd').onclick=async()=>{const r=await api('admin/posts','POST',{title:$('bt').value,body:$('bb').value});if(!r.ok)return alert(r.error||'Yayınlanamadı');$('bt').value=$('bb').value='';alert('Yayınlandı')};
 async function data(){const d=await api('admin/data');
- $('sc').innerHTML='<h2>Siparişler</h2><div class="tablewrap"><table>'+d.orders.map(o=>{const a=JSON.parse(o.address||'{}');return `<tr><td><span class="num">#${o.id}</span><br><small>${esc(o.email)}</small></td><td>${JSON.parse(o.items).map(i=>esc(i.name)+' × '+i.qty).join(', ')}<br><small>${esc(a.name)} ${esc(a.phone)} ${esc(a.city)} ${esc(a.address)}</small></td><td class="r"><span class="price">${money(o.total)}</span><br><small>${esc(o.method)}</small></td><td><span class="status ${statusCls(o.status)}" style="margin-bottom:8px">${esc(o.status)}</span><br><select data-oid="${o.id}">${d.statuses.map(s=>`<option ${s==o.status?'selected':''}>${s}</option>`).join('')}</select></td></tr>`}).join('')+'</table></div><h2 style="margin-top:32px">Mesajlar</h2><div class="tablewrap"><table>'+d.messages.map(x=>`<tr><td>${esc(x.name)}<br><small>${esc(x.email)}</small></td><td>${esc(x.text)}</td></tr>`).join('')+'</table></div>'}
-$('sc').onchange=async e=>{if(e.target.dataset.oid){await api('admin/orders/'+e.target.dataset.oid,'PUT',{status:e.target.value});const s=e.target.parentNode.querySelector('.status');s.textContent=e.target.value;s.className='status '+statusCls(e.target.value)}};
+ $('sc').innerHTML='<h2>Siparişler</h2><div class="tablewrap"><table>'+d.orders.map(o=>{const a=JSON.parse(o.address||'{}');return `<tr><td><span class="num">#${o.id}</span><br><small>${esc(o.email)}</small></td><td>${JSON.parse(o.items).map(i=>esc(i.name)+' × '+i.qty).join(', ')}<br><small>${esc(a.name)} ${esc(a.phone)} ${esc(a.city)} ${esc(a.address)}</small></td><td class="r"><span class="price">${money(o.total)}</span><br><small>${esc(o.method)}${+o.shipping?" · kargo "+money(o.shipping):""}</small></td><td><span class="status ${statusCls(o.status)}" style="margin-bottom:8px">${esc(o.status)}</span><br><select data-oid="${o.id}">${d.statuses.map(s=>`<option ${s==o.status?'selected':''}>${s}</option>`).join('')}</select></td></tr>`}).join('')+'</table></div><h2 style="margin-top:32px">Mesajlar</h2><div class="tablewrap"><table>'+d.messages.map(x=>`<tr><td>${esc(x.name)}<br><small>${esc(x.email)}</small></td><td>${esc(x.text)}</td></tr>`).join('')+'</table></div>'}
+$('sc').onchange=async e=>{if(e.target.dataset.oid){const r=await api('admin/orders/'+e.target.dataset.oid,'PUT',{status:e.target.value});if(!r.ok){alert(r.error||'Güncellenemedi');return data()}const s=e.target.parentNode.querySelector('.status');s.textContent=e.target.value;s.className='status '+statusCls(e.target.value)}};
 api('me').then(x=>x.admin&&init());
 </script></body></html>
