@@ -297,7 +297,10 @@ const needAdmin = async (q, r, n) => { const s = await sess(q); if (!s || !s.adm
 
 // ---- Kargo: KARGO_UCRETI (TL) ve UCRETSIZ_KARGO_LIMIT (TL, bu tutar ve üstü ücretsiz) ----
 const SHIP_FEE = Math.max(0, Number(E.KARGO_UCRETI) || 0), FREE_OVER = Math.max(0, Number(E.UCRETSIZ_KARGO_LIMIT) || 0);
-const shippingFor = subtotal => (!SHIP_FEE || (FREE_OVER && subtotal >= FREE_OVER)) ? 0 : SHIP_FEE;
+// Kargo yalnızca fiziksel ürünlere: sepette fiziksel ürün yoksa kargo da yok
+const shippingFor = physicalSubtotal => (!SHIP_FEE || !(physicalSubtotal > 0) || (FREE_OVER && physicalSubtotal >= FREE_OVER)) ? 0 : SHIP_FEE;
+// "Web site" kategorisi hizmettir: kargo yok, iyzico'ya sanal (VIRTUAL) bildirilir
+const isService = category => /web\s*site/i.test(String(category || ''));
 
 // ---- Stok: NULL = sınırsız. Düşme işlemi tek sorguda yapılır, yetmezse geri alınır ----
 async function releaseStock(items) {
@@ -456,7 +459,8 @@ app.post('/api/order', needUser, async (q, r) => {
     const short = prods.find(p => p.stock !== null && p.stock !== undefined && p.stock < want.get(p.id));
     if (short) return r.status(409).json({ error: short.stock > 0 ? `“${short.name}” için stokta ${short.stock} adet kaldı` : `“${short.name}” tükendi` });
 
-    const shipping = shippingFor(subtotal), total = Math.round((subtotal + shipping) * 100) / 100;
+    const physical = list.filter(i => !isService(i.category)).reduce((s, i) => s + i.price * i.qty, 0);
+    const shipping = shippingFor(physical), total = Math.round((subtotal + shipping) * 100) / 100;
     // Stok ayrılır (aynı anda iki sipariş gelirse veritabanı karar verir)
     const lack = await reserveStock(list);
     if (lack) return r.status(409).json({ error: `“${lack.name}” için yeterli stok kalmadı, sepeti güncelleyin` });
@@ -473,7 +477,7 @@ app.post('/api/order', needUser, async (q, r) => {
       return orderPlacedMails(order, u.email);
     }
     const [fn, ...ln] = address.name.trim().split(/\s+/), ad = { contactName: address.name, city: address.city, country: 'Turkey', address: address.address };
-    const basketItems = list.map(i => ({ id: String(i.id), name: i.name, category1: i.category || 'Genel', itemType: 'PHYSICAL', price: (i.price * i.qty).toFixed(2) }));
+    const basketItems = list.map(i => ({ id: String(i.id), name: i.name, category1: i.category || 'Genel', itemType: isService(i.category) ? 'VIRTUAL' : 'PHYSICAL', price: (i.price * i.qty).toFixed(2) }));
     if (shipping) basketItems.push({ id: 'kargo', name: 'Kargo', category1: 'Kargo', itemType: 'PHYSICAL', price: shipping.toFixed(2) });
     iyzi.checkoutFormInitialize.create({
       locale: 'tr', conversationId: String(id), price: total.toFixed(2), paidPrice: total.toFixed(2), currency: 'TRY', basketId: String(id), paymentGroup: 'PRODUCT', callbackUrl: BASE + '/api/pay/callback', enabledInstallments: [1],

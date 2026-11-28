@@ -11,11 +11,13 @@
 <script src="app.js?v=5"></script><script>
 let P=[],CFG={methods:['eft','cod'],shipping:{fee:0,freeOver:0}};
 const MNAME={card:'Kredi / banka kartı (iyzico)',eft:'Havale / EFT',cod:'Kapıda ödeme'};
-const shipFor=s=>{const f=CFG.shipping;return !f.fee||(f.freeOver&&s>=f.freeOver)?0:f.fee};
-function draw(){const c=cart.get();let t=0;const rows=P.filter(p=>c[p.id]).map(p=>{t+=p.price*c[p.id];
+// Kargo yalnızca fiziksel ürünlere ("Web site" kategorisi hizmettir, kargo yok) — sunucuyla aynı kural
+const isService=c=>/web\s*site/i.test(String(c||''));
+const shipFor=s=>{const f=CFG.shipping;return !f.fee||!(s>0)||(f.freeOver&&s>=f.freeOver)?0:f.fee};
+function draw(){const c=cart.get();let t=0,phys=0;const rows=P.filter(p=>c[p.id]).map(p=>{t+=p.price*c[p.id];if(!isService(p.category))phys+=p.price*c[p.id];
   const warn=p.stock===0?'<br><small style="color:var(--bad)">Tükendi, lütfen kaldırın</small>':p.stock>0&&p.stock<c[p.id]?`<br><small style="color:var(--bad)">Stokta ${p.stock} adet var</small>`:'';
   return `<tr><td style="width:64px">${p.images[0]?`<img class="thumb" src="${esc(p.images[0])}" alt="">`:''}</td><td><a href="/magaza?urun=${p.id}" style="text-decoration:none;font-weight:500">${esc(p.name)}</a>${warn}</td><td class="r num mut">${c[p.id]} adet</td><td class="r price">${money(p.price*c[p.id])}</td><td class="r"><button class="sm" data-rm="${p.id}">Kaldır</button></td></tr>`}).join('');
- const s=shipFor(t),f=CFG.shipping,left=f.fee&&f.freeOver&&s?f.freeOver-t:0;
+ const s=shipFor(phys),f=CFG.shipping,left=f.fee&&f.freeOver&&s?f.freeOver-phys:0;
  $('cartbox').innerHTML=rows?`<div class="tablewrap"><table>${rows}</table></div><div class="sumrows">
   <div class="row"><span class="mut">Ara toplam</span><span class="num">${money(t)}</span></div>
   <div class="row"><span class="mut">Kargo</span><span class="num">${s?money(s):'Ücretsiz'}</span></div>
