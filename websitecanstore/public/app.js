@@ -6,13 +6,13 @@ const api = (u, m = 'GET', b) => fetch('/api/' + u, {
 }).then(r => r.json().catch(() => ({ error: 'Sunucuya şu an ulaşılamıyor (' + r.status + '), biraz sonra tekrar deneyin' })));
 
 // ---------- Satıcı bilgileri: yasal sayfalarda ve alt bilgide görünür ----------
-// Köşeli parantezli alanları KENDİ bilgilerinle doldur. Şirket yoksa unvan yerine ad soyad yazılır.
+// Köşeli parantezli alanları KENDİ bilgilerinle doldur. Boş bırakılan satır sayfalarda hiç görünmez.
 const SATICI = {
-  unvan: '[Ad Soyad / Şirket unvanı]',
-  adres: '[Açık adres, ilçe / il]',
-  telefon: '[05xx xxx xx xx]',
-  eposta: '[iletisim@berkburada.com]',
-  vergi: '[Vergi dairesi ve no / TC kimlik no]',
+  unvan: 'Canberk Polatkır',
+  adres: 'Selçuklu / Konya',
+  telefon: '',         // boş = gösterilmez
+  eposta: '',          // boş = gösterilmez (iletişim sayfası kullanılır)
+  vergi: '',           // vergi kaydın olunca: 'Selçuklu VD - 1234567890'
   mersis: '',          // şirketsen MERSİS no, değilsen boş bırak
   site: 'berkburada.com'
 };
@@ -237,11 +237,16 @@ addEventListener('DOMContentLoaded', async () => {
   const f = document.createElement('footer');
   const soc = SOCIAL.filter(s => s.url).map(s => `<a class="${s.cls}" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" aria-label="${s.name}" title="${s.name}">${s.svg()}</a>`).join('');
   const legal = [['/on-bilgilendirme', 'Ön bilgilendirme'], ['/mesafeli-satis', 'Mesafeli satış sözleşmesi'], ['/iade', 'İade ve iptal'], ['/kvkk', 'KVKK ve gizlilik']];
-  f.innerHTML = `<div class="in"><div><span>© ${new Date().getFullYear()} berkburada · ${esc(SATICI.unvan)} · ${esc(SATICI.eposta)}</span>
+  f.innerHTML = `<div class="in"><div><span>© ${new Date().getFullYear()} berkburada · ${[SATICI.unvan, SATICI.eposta].filter(Boolean).map(esc).join(" · ")} · <a href="/iletisim">İletişim</a></span>
     <nav class="legal" aria-label="Yasal metinler">${legal.map(([u, t]) => `<a href="${u}">${t}</a>`).join('')}</nav></div><div class="social">${soc}</div></div>`;
   document.body.append(f);
   // Yasal sayfalardaki satıcı alanlarını doldur
-  document.querySelectorAll('[data-s]').forEach(e => { e.textContent = SATICI[e.dataset.s] || '—' });
+  // Boş bilgi: listede satırı (başlığıyla birlikte) kaldır, metin içindeyse tire koy
+  document.querySelectorAll('[data-s]').forEach(e => {
+    const v = SATICI[e.dataset.s];
+    if (v) return void (e.textContent = v);
+    if (e.tagName === 'DD') { e.previousElementSibling?.remove(); e.remove() } else e.textContent = '—';
+  });
   reveal(); // sabit içerik API'yi beklemeden görünsün
 
   const drawNav = me => {
